@@ -117,7 +117,8 @@ def load_data(file_name):
 # 5. TẠO DATASET VÀ DATALOADER
 # ==========================================
 
-def create_dataloaders():
+
+def create_dataloaders(batch_size=BATCH_SIZE):
 
     train_df = load_data("train.csv")
     val_df = load_data("validation.csv")
@@ -129,20 +130,21 @@ def create_dataloaders():
 
     train_loader = DataLoader(
         train_dataset,
-        batch_size=BATCH_SIZE,
+        batch_size=batch_size,
         shuffle=True
     )
 
     val_loader = DataLoader(
         val_dataset,
-        batch_size=BATCH_SIZE,
+        batch_size=batch_size,
         shuffle=False
     )
 
     test_loader = DataLoader(
         test_dataset,
-        batch_size=BATCH_SIZE,
+        batch_size=batch_size,
         shuffle=False
     )
 
     return train_loader, val_loader, test_loader
+
