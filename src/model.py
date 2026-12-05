@@ -9,6 +9,7 @@ from transformers import AutoModelForSequenceClassification
 
 MODEL_NAME = "vinai/phobert-base"
 NUM_LABELS = 7
+NUM_UNFROZEN_LAYERS = 2
 
 ID2LABEL = {
     0: "Anger",
@@ -29,7 +30,10 @@ LABEL2ID = {
 # 2. BUILD MODEL
 # ==========================================
 
-def build_model(freeze_encoder=True):
+def build_model(
+    freeze_encoder=True,
+    partial_finetune=False
+):
 
     print("Đang tải mô hình PhoBERT...")
 
@@ -40,7 +44,10 @@ def build_model(freeze_encoder=True):
         label2id=LABEL2ID
     )
 
-    # Đóng băng PhoBERT Encoder
+    # --------------------------------------
+    # Model 1 và Model 2: Frozen Encoder
+    # --------------------------------------
+
     if freeze_encoder:
 
         for param in model.roberta.parameters():
@@ -48,6 +55,29 @@ def build_model(freeze_encoder=True):
 
         print("PhoBERT Encoder: FROZEN")
         print("Classification Head: TRAINABLE")
+
+    # --------------------------------------
+    # Model 3: Partial Fine-tuning
+    # --------------------------------------
+
+    elif partial_finetune:
+
+        # Đóng băng toàn bộ Encoder trước
+        for param in model.roberta.parameters():
+            param.requires_grad = False
+
+        # Mở khóa 2 Encoder layer cuối
+        for layer in model.roberta.encoder.layer[-NUM_UNFROZEN_LAYERS:]:
+            for param in layer.parameters():
+                param.requires_grad = True
+
+        print("PhoBERT Encoder: PARTIALLY TRAINABLE")
+        print(f"Unfrozen layers: Last {NUM_UNFROZEN_LAYERS} layers")
+        print("Classification Head: TRAINABLE")
+
+    # --------------------------------------
+    # Full Fine-tuning
+    # --------------------------------------
 
     else:
 
@@ -57,8 +87,9 @@ def build_model(freeze_encoder=True):
         print("PhoBERT Encoder: TRAINABLE")
         print("Classification Head: TRAINABLE")
 
-    # Lưu trạng thái để sử dụng trong Training Pipeline
+    # Lưu trạng thái
     model.encoder_frozen = freeze_encoder
+    model.partial_finetune = partial_finetune
 
     print("Khởi tạo mô hình thành công!")
 
@@ -73,8 +104,8 @@ def set_model_train_mode(model):
 
     model.train()
 
-    # Giữ Encoder ở chế độ evaluation
-    # khi chỉ huấn luyện Classification Head
+    # Model 1 và Model 2:
+    # Giữ toàn bộ Encoder ở evaluation mode
     if model.encoder_frozen:
         model.roberta.eval()
 
@@ -108,8 +139,7 @@ def get_model_info(model):
     print(f"Trainable parameters: {trainable_params:,}")
     print(f"Frozen parameters: {frozen_params:,}")
 
-    print(
-        f"Encoder frozen: {model.encoder_frozen}"
-    )
+    print(f"Encoder frozen: {model.encoder_frozen}")
+    print(f"Partial fine-tuning: {model.partial_finetune}")
 
     print("========================================\n")
