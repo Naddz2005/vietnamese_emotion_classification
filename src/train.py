@@ -1,7 +1,7 @@
 
 import torch
 import numpy as np
-
+import torch.nn as nn
 from pathlib import Path
 from sklearn.metrics import accuracy_score, f1_score
 from transformers import get_linear_schedule_with_warmup
@@ -14,6 +14,15 @@ from src.model import (
 
 from src.dataset import create_dataloaders
 
+ID2LABEL = {
+    0: "Anger",
+    1: "Disgust",
+    2: "Enjoyment",
+    3: "Fear",
+    4: "Other",
+    5: "Sadness",
+    6: "Surprise"
+}
 
 # ==========================================
 # 1. CONFIGURATION
@@ -32,18 +41,67 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 CHECKPOINT_DIR = BASE_DIR / "checkpoints"
 CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
 
-BEST_MODEL_PATH = CHECKPOINT_DIR / "best_frozen_phobert.pt"
+BEST_MODEL_PATH = CHECKPOINT_DIR / "best_weighted_frozen_phobert.pt"
 
 DEVICE = torch.device(
     "cuda" if torch.cuda.is_available() else "cpu"
 )
 
+# ==========================================
+# CLASS WEIGHTS
+# ==========================================
+
+def calculate_class_weights(train_loader):
+
+    labels = torch.tensor(
+        train_loader.dataset.labels,
+        dtype=torch.long
+    )
+
+    num_classes = 7
+
+    class_counts = torch.bincount(
+        labels,
+        minlength=num_classes
+    )
+
+    total_samples = len(labels)
+
+    if torch.any(class_counts == 0):
+        raise ValueError("Có lớp cảm xúc không xuất hiện trong Train!")
+
+    class_weights = total_samples / (
+        num_classes * class_counts.float()
+    )
+
+    class_weights = class_weights.to(DEVICE)
+
+    print("\n========== CLASS DISTRIBUTION ==========")
+
+    for i in range(num_classes):
+
+        print(
+            f"{i} - {ID2LABEL[i]}: "
+            f"{class_counts[i].item()} samples | "
+            f"Weight: {class_weights[i].item():.4f}"
+        )
+
+    print("========================================")
+
+    return class_weights
 
 # ==========================================
 # 2. TRAIN ONE EPOCH
 # ==========================================
 
-def train_one_epoch(model, train_loader, optimizer, scheduler):
+
+def train_one_epoch(
+    model,
+    train_loader,
+    optimizer,
+    scheduler,
+    criterion
+):
 
     set_model_train_mode(model)
 
@@ -61,11 +119,14 @@ def train_one_epoch(model, train_loader, optimizer, scheduler):
 
         outputs = model(
             input_ids=input_ids,
-            attention_mask=attention_mask,
-            labels=labels
+            attention_mask=attention_mask
         )
 
-        loss = outputs.loss
+        # Weighted Cross Entropy
+        loss = criterion(
+            outputs.logits,
+            labels
+        )
 
         loss.backward()
 
@@ -107,6 +168,7 @@ def train_one_epoch(model, train_loader, optimizer, scheduler):
     )
 
     return avg_loss, accuracy, macro_f1
+
 
 
 # ==========================================
@@ -184,7 +246,13 @@ def train():
     train_loader, val_loader, _ = create_dataloaders(
         batch_size=BATCH_SIZE
     )
+    # Tính trọng số các lớp từ tập Train
+    class_weights = calculate_class_weights(train_loader)
 
+    # Khởi tạo Weighted Cross Entropy
+    criterion = nn.CrossEntropyLoss(
+        weight=class_weights
+    )
     print("\nTrain samples:", len(train_loader.dataset))
     print("Validation samples:", len(val_loader.dataset))
     print("Batch size:", BATCH_SIZE)
@@ -229,7 +297,8 @@ def train():
             model,
             train_loader,
             optimizer,
-            scheduler
+            scheduler,
+            criterion
         )
 
         val_loss, val_acc, val_f1 = evaluate(
