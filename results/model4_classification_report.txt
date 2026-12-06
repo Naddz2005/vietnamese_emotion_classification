@@ -1,0 +1,15 @@
+MODEL 4 - WEIGHTED PARTIAL FINE-TUNING PHOBERT
+
+              precision    recall  f1-score   support
+
+       Anger     0.4688    0.3750    0.4167        40
+     Disgust     0.5984    0.5802    0.5891       131
+   Enjoyment     0.6616    0.6788    0.6701       193
+        Fear     0.6809    0.6957    0.6882        46
+       Other     0.5373    0.5581    0.5475       129
+     Sadness     0.6452    0.6897    0.6667       116
+    Surprise     0.6000    0.4865    0.5373        37
+
+    accuracy                         0.6127       692
+   macro avg     0.5989    0.5805    0.5879       692
+weighted avg     0.6106    0.6127    0.6108       692

@@ -3,7 +3,11 @@ import torch
 import pandas as pd
 
 from pathlib import Path
-from sklearn.metrics import classification_report
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    classification_report
+)
 
 from src.model import build_model
 from src.dataset import create_dataloaders
@@ -34,25 +38,37 @@ LABEL_NAMES = list(ID2LABEL.values())
 
 
 # ==========================================
-# 2. EVALUATE CHECKPOINT
+# 2. EVALUATE ONE CHECKPOINT
 # ==========================================
 
-def evaluate_checkpoint(model_path, val_loader, model_type):
+def evaluate_checkpoint(
+    model_path,
+    val_loader,
+    model_type
+):
 
     print(f"\nĐang đánh giá: {model_path.name}")
+
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"Không tìm thấy checkpoint: {model_path}"
+        )
 
     checkpoint = torch.load(
         model_path,
         map_location=DEVICE
     )
 
-    # Khởi tạo đúng cấu hình từng mô hình
+    # Khởi tạo đúng cấu hình mô hình
     if model_type == "partial":
+
         model = build_model(
             freeze_encoder=False,
             partial_finetune=True
         )
+
     else:
+
         model = build_model(
             freeze_encoder=True
         )
@@ -67,12 +83,18 @@ def evaluate_checkpoint(model_path, val_loader, model_type):
     all_predictions = []
     all_labels = []
 
+    # --------------------------------------
+    # Inference trên Validation
+    # --------------------------------------
+
     with torch.inference_mode():
 
         for batch in val_loader:
 
             input_ids = batch["input_ids"].to(DEVICE)
             attention_mask = batch["attention_mask"].to(DEVICE)
+
+            labels = batch["labels"]
 
             outputs = model(
                 input_ids=input_ids,
@@ -86,8 +108,24 @@ def evaluate_checkpoint(model_path, val_loader, model_type):
             )
 
             all_labels.extend(
-                batch["labels"].tolist()
+                labels.tolist()
             )
+
+    # --------------------------------------
+    # Tính Metrics
+    # --------------------------------------
+
+    accuracy = accuracy_score(
+        all_labels,
+        all_predictions
+    )
+
+    macro_f1 = f1_score(
+        all_labels,
+        all_predictions,
+        average="macro",
+        zero_division=0
+    )
 
     report = classification_report(
         all_labels,
@@ -103,77 +141,151 @@ def evaluate_checkpoint(model_path, val_loader, model_type):
     if DEVICE.type == "cuda":
         torch.cuda.empty_cache()
 
-    return report
+    return {
+        "accuracy": accuracy,
+        "macro_f1": macro_f1,
+        "report": report
+    }
 
 
 # ==========================================
-# 3. MAIN
+# 3. MAIN COMPARISON
 # ==========================================
 
 def main():
 
-    print("\n========== MODEL COMPARISON ==========")
+    print("\n========== FOUR MODEL COMPARISON ==========")
 
     print("Device:", DEVICE)
+
+    # --------------------------------------
+    # Tạo Validation DataLoader
+    # --------------------------------------
 
     _, val_loader, _ = create_dataloaders(
         batch_size=2
     )
 
-    model1_path = CHECKPOINT_DIR / "best_frozen_phobert.pt"
-    model2_path = CHECKPOINT_DIR / "best_weighted_frozen_phobert.pt"
-    model3_path = CHECKPOINT_DIR / "best_partial_finetune_phobert.pt"
-
-    # Đánh giá ba mô hình
-    report1 = evaluate_checkpoint(
-        model1_path, val_loader, "frozen"
-    )
-
-    report2 = evaluate_checkpoint(
-        model2_path, val_loader, "frozen"
-    )
-
-    report3 = evaluate_checkpoint(
-        model3_path, val_loader, "partial"
-    )
+    print("\nValidation samples:", len(val_loader.dataset))
 
     # --------------------------------------
-    # PER-CLASS F1 COMPARISON
+    # Khai báo 4 Checkpoints
     # --------------------------------------
 
-    results = []
+    models = [
+        {
+            "name": "Model 1 - Frozen",
+            "path": CHECKPOINT_DIR / "best_frozen_phobert.pt",
+            "type": "frozen"
+        },
+        {
+            "name": "Model 2 - Weighted Frozen",
+            "path": CHECKPOINT_DIR / "best_weighted_frozen_phobert.pt",
+            "type": "frozen"
+        },
+        {
+            "name": "Model 3 - Partial Fine-tuning",
+            "path": CHECKPOINT_DIR / "best_partial_finetune_phobert.pt",
+            "type": "partial"
+        },
+        {
+            "name": "Model 4 - Weighted Partial",
+            "path": CHECKPOINT_DIR / "best_partial_finetune_weighted_phobert.pt",
+            "type": "partial"
+        }
+    ]
 
-    for label in LABEL_NAMES:
-
-        results.append({
-            "Emotion": label,
-            "Model 1 F1": round(report1[label]["f1-score"], 4),
-            "Model 2 F1": round(report2[label]["f1-score"], 4),
-            "Model 3 F1": round(report3[label]["f1-score"], 4)
-        })
-
-    df = pd.DataFrame(results)
-
-    print("\n========== PER-CLASS F1 COMPARISON ==========")
-    print(df.to_string(index=False))
+    results = {}
 
     # --------------------------------------
-    # OVERALL COMPARISON
+    # Đánh giá lần lượt 4 mô hình
     # --------------------------------------
+
+    for model_info in models:
+
+        result = evaluate_checkpoint(
+            model_info["path"],
+            val_loader,
+            model_info["type"]
+        )
+
+        results[model_info["name"]] = result
+
+        print("\nRESULT:")
+        print(f"Accuracy: {result['accuracy']:.4f}")
+        print(f"Macro F1: {result['macro_f1']:.4f}")
+
+    # ======================================
+    # 4. OVERALL COMPARISON
+    # ======================================
 
     print("\n========== OVERALL COMPARISON ==========")
 
-    for name, report in [
-        ("Model 1", report1),
-        ("Model 2", report2),
-        ("Model 3", report3)
-    ]:
+    overall_results = []
 
-        print(
-            f"{name}: "
-            f"Accuracy = {report['accuracy']:.4f} | "
-            f"Macro F1 = {report['macro avg']['f1-score']:.4f}"
-        )
+    for model_name, result in results.items():
+
+        overall_results.append({
+            "Model": model_name,
+            "Accuracy": round(result["accuracy"], 4),
+            "Macro F1": round(result["macro_f1"], 4)
+        })
+
+    overall_df = pd.DataFrame(overall_results)
+
+    print(
+        overall_df.to_string(index=False)
+    )
+
+    # ======================================
+    # 5. PER-CLASS F1 COMPARISON
+    # ======================================
+
+    print("\n========== PER-CLASS F1 COMPARISON ==========")
+
+    class_results = []
+
+    for label in LABEL_NAMES:
+
+        row = {
+            "Emotion": label
+        }
+
+        for model_name, result in results.items():
+
+            row[model_name] = round(
+                result["report"][label]["f1-score"],
+                4
+            )
+
+        class_results.append(row)
+
+    class_df = pd.DataFrame(class_results)
+
+    print(
+        class_df.to_string(index=False)
+    )
+
+    # ======================================
+    # 6. SAVE RESULTS
+    # ======================================
+
+    results_dir = BASE_DIR / "results"
+    results_dir.mkdir(exist_ok=True)
+
+    overall_df.to_csv(
+        results_dir / "four_model_overall_comparison.csv",
+        index=False
+    )
+
+    class_df.to_csv(
+        results_dir / "four_model_per_class_f1.csv",
+        index=False
+    )
+
+    print("\nComparison results saved successfully!")
+
+    print("\n========== COMPARISON COMPLETED ==========")
 
 
 if __name__ == "__main__":

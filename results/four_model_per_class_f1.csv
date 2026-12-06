@@ -1,0 +1,8 @@
+Emotion,Model 1 - Frozen,Model 2 - Weighted Frozen,Model 3 - Partial Fine-tuning,Model 4 - Weighted Partial
+Anger,0.4419,0.4583,0.4536,0.4681
+Disgust,0.4659,0.4508,0.5214,0.5188
+Enjoyment,0.6667,0.658,0.7494,0.7596
+Fear,0.4255,0.4062,0.5067,0.4923
+Other,0.437,0.4714,0.5116,0.5076
+Sadness,0.5455,0.5325,0.5625,0.61
+Surprise,0.4082,0.4333,0.4912,0.5672

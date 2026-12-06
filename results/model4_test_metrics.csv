@@ -1,0 +1,6 @@
+﻿Metric,Value
+Accuracy,0.6127
+Macro Precision,0.5989
+Macro Recall,0.5805
+Macro F1-score,0.5879
+Weighted F1-score,0.6108

@@ -1,0 +1,8 @@
+﻿,Anger,Disgust,Enjoyment,Fear,Other,Sadness,Surprise
+Anger,15,13,0,3,5,4,0
+Disgust,8,76,20,4,16,6,1
+Enjoyment,5,13,131,4,22,13,5
+Fear,1,3,2,32,2,6,0
+Other,1,14,21,2,72,13,6
+Sadness,2,7,13,2,12,80,0
+Surprise,0,1,11,0,5,2,18

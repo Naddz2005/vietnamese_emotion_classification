@@ -1,0 +1,5 @@
+Model,Accuracy,Macro F1
+Model 1 - Frozen,0.5423,0.4844
+Model 2 - Weighted Frozen,0.5321,0.4872
+Model 3 - Partial Fine-tuning,0.5904,0.5423
+Model 4 - Weighted Partial,0.6006,0.5605
