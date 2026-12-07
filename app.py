@@ -1,7 +1,7 @@
 
 import streamlit as st
 import pandas as pd
-
+from datetime import datetime
 from inference import predict_emotion
 
 
@@ -16,6 +16,67 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+# ==========================================
+# SIDEBAR
+# ==========================================
+
+with st.sidebar:
+
+    st.title("💬 Emotion AI")
+
+    st.caption("Vietnamese Emotion Classification")
+
+    st.divider()
+
+    st.subheader("📌 Giới thiệu")
+
+    st.write(
+        """
+        Hệ thống phân loại cảm xúc từ bình luận
+        tiếng Việt trên mạng xã hội bằng mô hình
+        học sâu PhoBERT.
+        """
+    )
+
+    st.divider()
+
+    st.subheader("🤖 Thông tin mô hình")
+
+    st.markdown("""
+    - **Model:** PhoBERT Base
+    - **Architecture:** RoBERTa
+    - **Fine-tuning:** Partial Fine-tuning
+    - **Trainable layers:** 2 lớp Encoder cuối
+    - **Loss:** Weighted Cross Entropy
+    - **Classes:** 7 nhóm cảm xúc
+    """)
+
+    st.divider()
+
+    st.subheader("🎭 Nhóm cảm xúc")
+
+    st.markdown("""
+    - 😠 Anger
+    - 🤢 Disgust
+    - 😄 Enjoyment
+    - 😨 Fear
+    - 💬 Other
+    - 😢 Sadness
+    - 😲 Surprise
+    """)
+
+    st.divider()
+
+    st.caption(
+        "Powered by PhoBERT | PyTorch | Streamlit"
+    )
+
+# ==========================================
+# INITIALIZE PREDICTION HISTORY
+# ==========================================
+
+if "prediction_history" not in st.session_state:
+    st.session_state["prediction_history"] = []
 
 # ==========================================
 # 2. CUSTOM CSS
@@ -23,7 +84,20 @@ st.set_page_config(
 
 st.markdown("""
 <style>
+    /* Sidebar background */
+        [data-testid="stSidebar"] {
+            background-color: #ffffff;
+            border-right: 1px solid #e5eaf3;
+        }
 
+    /* Sidebar text */
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] li,
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
+        color: #1e293b;
+    }
     /* Main background */
     .stApp {
         background-color: #f5f7fb;
@@ -241,6 +315,9 @@ def clear_input():
     st.session_state["comment_input"] = ""
     st.session_state.pop("prediction_result", None)
 
+def clear_history():
+    st.session_state["prediction_history"] = []
+
 st.markdown(
     '<div class="section-title">✍️ Phân tích bình luận</div>',
     unsafe_allow_html=True
@@ -295,6 +372,18 @@ if predict_button:
                     "comment": comment,
                     "result": result
                 }
+                # Lưu lịch sử phân loại
+                history_item = {
+                    "comment": comment,
+                    "emotion": result["predicted_label"],
+                    "confidence": result["confidence"],
+                    "time": datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+                }
+
+                st.session_state["prediction_history"].insert(
+                    0,
+                    history_item
+                )
 
         except ValueError as e:
 
@@ -412,9 +501,53 @@ if "prediction_result" in st.session_state:
         hide_index=True
     )
 
+# ==========================================
+# 10. PREDICTION HISTORY
+# ==========================================
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+st.markdown(
+    '<div class="section-title">🕘 Lịch sử phân loại</div>',
+    unsafe_allow_html=True
+)
+
+history = st.session_state["prediction_history"]
+
+if history:
+
+    st.caption(
+        f"Tổng số bình luận đã phân loại: {len(history)}"
+    )
+
+    history_df = pd.DataFrame(history)
+
+    history_df = history_df.rename(columns={
+        "comment": "Bình luận",
+        "emotion": "Cảm xúc",
+        "confidence": "Độ tin cậy (%)",
+        "time": "Thời gian"
+    })
+
+    st.dataframe(
+        history_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.button(
+        "🗑️ XÓA LỊCH SỬ",
+        on_click=clear_history,
+        use_container_width=True
+    )
+
+else:
+
+    st.info("Chưa có lịch sử phân loại. Hãy nhập bình luận để bắt đầu!")
+
 
 # ==========================================
-# 10. MODEL INFORMATION
+# 11. MODEL INFORMATION
 # ==========================================
 
 st.markdown("<br>", unsafe_allow_html=True)

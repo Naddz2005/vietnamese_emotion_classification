@@ -1,0 +1,20 @@
+# Model checkpoints
+checkpoints/
+
+# VnCoreNLP downloaded models
+models/vncorenlp/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment variables
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit secrets
+.streamlit/secrets.toml
